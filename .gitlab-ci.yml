@@ -54,6 +54,7 @@ stages:
   - lint
   - test
   - build
+  - build-docker
   - deploy
 
 lint-node:
@@ -109,10 +110,20 @@ test-python:
 
 build:
   extends: .build-dind
+  stage: build-docker
   interruptible: true
   variables:
     BUILD_IMAGE: "$CI_REGISTRY_IMAGE/main"
     BUILD_TAGS: "sha-$CI_COMMIT_SHA,$CI_COMMIT_REF_SLUG"
+  before_script:
+    # Les runners PIC sortent en proxy-only : le conteneur de build (dind) n'a pas d'accès direct
+    # à internet. On propage le proxy du job vers `docker build` via des build-args (HTTP_PROXY &
+    # co. sont des ARG prédéfinis de Docker, exposés aux RUN sans déclaration dans le Dockerfile).
+    # Même mécanisme que dans le .gitlab-ci.yml de sirena.
+    - |
+      if [ -n "${https_proxy:-}" ]; then
+        export BUILD_ARGS="$(printf 'HTTP_PROXY=%s\nHTTPS_PROXY=%s\nhttp_proxy=%s\nhttps_proxy=%s\nNO_PROXY=localhost,127.0.0.1\nno_proxy=localhost,127.0.0.1' "$http_proxy" "$https_proxy" "$http_proxy" "$https_proxy")"
+      fi
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_BRANCH
