@@ -54,6 +54,7 @@ stages:
   - lint
   - test
   - build
+  - build-docker
   - deploy
 
 lint-node:
@@ -109,6 +110,7 @@ test-python:
 
 build:
   extends: .build-dind
+  stage: build-docker
   interruptible: true
   variables:
     BUILD_IMAGE: "$CI_REGISTRY_IMAGE/main"
